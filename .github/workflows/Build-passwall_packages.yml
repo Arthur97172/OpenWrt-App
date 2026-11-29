@@ -38,39 +38,39 @@ jobs:
         include:
 
           # ----------------------------------------------------
-          # ImmortalWrt 24.10.7
+          # OpenWrt 24.10.8
           # ----------------------------------------------------
 
-          - version: "24.10.7"
+          - version: "24.10.8"
             target: "x86/64"
             arch: "x86_64"
             gcc: "13.3.0"
 
-          - version: "24.10.7"
+          - version: "24.10.8"
             target: "armsr/armv8"
             arch: "aarch64_generic"
             gcc: "13.3.0"
 
-          - version: "24.10.7"
+          - version: "24.10.8"
             target: "bcm27xx/bcm2710"
             arch: "aarch64_cortex-a53"
             gcc: "13.3.0"
 
           # ----------------------------------------------------
-          # ImmortalWrt 25.12.2
+          # OpenWrt 25.12.8
           # ----------------------------------------------------
 
-          - version: "25.12.2"
+          - version: "25.12.8"
             target: "x86/64"
             arch: "x86_64"
             gcc: "14.3.0"
 
-          - version: "25.12.2"
+          - version: "25.12.8"
             target: "armsr/armv8"
             arch: "aarch64_generic"
             gcc: "14.3.0"
 
-          - version: "25.12.2"
+          - version: "25.12.8"
             target: "bcm27xx/bcm2710"
             arch: "aarch64_cortex-a53"
             gcc: "14.3.0"
@@ -117,10 +117,10 @@ jobs:
             zstd
 
       # ========================================================
-      # 3. Download ImmortalWrt SDK
+      # 3. Download OpenWrt SDK
       # ========================================================
 
-      - name: Download and Extract ImmortalWrt SDK
+      - name: Download and Extract OpenWrt SDK
         shell: bash
         run: |
           set -euo pipefail
@@ -130,7 +130,7 @@ jobs:
           GCC_VER="${{ matrix.gcc }}"
 
           echo "========================================"
-          echo "ImmortalWrt SDK Information"
+          echo "OpenWrt SDK Information"
           echo "========================================"
           echo "Version: ${VER}"
           echo "Target: ${TARGET}"
@@ -153,9 +153,9 @@ jobs:
               ;;
           esac
 
-          SDK_FILE="immortalwrt-sdk-${VER}-${TARGET_STR}_gcc-${GCC_VER}_musl.Linux-x86_64.tar.zst"
+          SDK_FILE="OpenWrt-sdk-${VER}-${TARGET_STR}_gcc-${GCC_VER}_musl.Linux-x86_64.tar.zst"
 
-          URL="https://downloads.immortalwrt.org/releases/${VER}/targets/${TARGET}/${SDK_FILE}"
+          URL="https://downloads.OpenWrt.org/releases/${VER}/targets/${TARGET}/${SDK_FILE}"
 
           echo "========================================"
           echo "Downloading SDK"
@@ -187,7 +187,7 @@ jobs:
             -mindepth 1 \
             -maxdepth 1 \
             -type d \
-            -name "immortalwrt-sdk-*" \
+            -name "openwrt-sdk-*" \
             -print -quit)
 
           if [ -z "${SDK_DIR}" ]; then
@@ -559,7 +559,7 @@ jobs:
           echo "========================================"
 
           {
-            echo "ImmortalWrt Version: ${VER}"
+            echo "OpenWrt Version: ${VER}"
             echo "Target: ${{ matrix.target }}"
             echo "Architecture: ${ARCH}"
             echo "GCC: ${{ matrix.gcc }}"
