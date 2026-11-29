@@ -121,11 +121,8 @@ jobs:
       # ========================================================
 
       - name: Download and Extract ImmortalWrt SDK
-
         shell: bash
-
         run: |
-
           set -euo pipefail
 
           VER="${{ matrix.version }}"
@@ -133,43 +130,54 @@ jobs:
           GCC_VER="${{ matrix.gcc }}"
 
           echo "========================================"
-          echo "ImmortalWrt Version: ${VER}"
+          echo "ImmortalWrt SDK Information"
+          echo "========================================"
+          echo "Version: ${VER}"
           echo "Target: ${TARGET}"
           echo "Architecture: ${{ matrix.arch }}"
           echo "GCC: ${GCC_VER}"
-          echo "========================================"
 
           # Map target name to SDK filename
           case "${TARGET}" in
-
             "x86/64")
               TARGET_STR="x86-64"
               ;;
-
             "armsr/armv8")
               TARGET_STR="armsr-armv8"
               ;;
-
             "bcm27xx/bcm2710")
               TARGET_STR="bcm27xx-bcm2710"
               ;;
-
             *)
               TARGET_STR="${TARGET//\//-}"
               ;;
-
           esac
 
           SDK_FILE="immortalwrt-sdk-${VER}-${TARGET_STR}_gcc-${GCC_VER}_musl.Linux-x86_64.tar.zst"
 
           URL="https://downloads.immortalwrt.org/releases/${VER}/targets/${TARGET}/${SDK_FILE}"
 
-          echo "Downloading:"
-          echo "${URL}"
+          echo "========================================"
+          echo "Downloading SDK"
+          echo "========================================"
+          echo "URL: ${URL}"
 
           wget -nv "${URL}" -O "${SDK_FILE}"
 
-          echo "Extracting SDK..."
+          if [ ! -s "${SDK_FILE}" ]; then
+            echo "ERROR: SDK download failed or file is empty!"
+            exit 1
+          fi
+
+          echo "SDK downloaded successfully."
+
+          # ====================================================
+          # Extract SDK
+          # ====================================================
+
+          echo "========================================"
+          echo "Extracting SDK"
+          echo "========================================"
 
           tar --zstd -xf "${SDK_FILE}"
 
@@ -189,21 +197,62 @@ jobs:
 
           mv "${SDK_DIR}" sdk
 
-          echo "SDK extraction completed."
+          echo "SDK extracted successfully."
+
+          # ====================================================
+          # Update Feeds
+          # ====================================================
 
           cd sdk
 
-          # ====================================================
-          # Update base feeds
-          # ====================================================
-
-          echo "Updating SDK feeds..."
+          echo "========================================"
+          echo "Updating SDK Feeds"
+          echo "========================================"
 
           ./scripts/feeds update -a
 
           ./scripts/feeds install -a
 
-          echo "SDK preparation completed."
+          echo "Feeds updated successfully."
+
+          # ====================================================
+          # Initialize SDK Configuration
+          # ====================================================
+
+          echo "========================================"
+          echo "Initialize SDK Configuration"
+          echo "========================================"
+
+          # Remove any incomplete configuration
+          if [ -f .config ]; then
+            echo "Existing .config detected."
+          else
+            echo "No .config found. Generating default configuration..."
+          fi
+
+          # Generate SDK default configuration
+          make defconfig
+
+          # Verify configuration
+          if [ ! -f .config ]; then
+            echo "ERROR: Failed to initialize SDK .config!"
+            exit 1
+          fi
+
+          echo "SDK configuration initialized successfully."
+
+          # Display basic configuration information
+          echo "========================================"
+          echo "SDK Configuration Summary"
+          echo "========================================"
+
+          grep -E \
+            '^(CONFIG_TARGET|CONFIG_ARCH|CONFIG_CPU_TYPE)' \
+            .config || true
+
+          echo "========================================"
+          echo "SDK Preparation Completed"
+          echo "========================================"
 
       # ========================================================
       # 4. Clone Latest Official Passwall Packages
@@ -316,15 +365,12 @@ jobs:
           echo "All target packages verified."
 
       # ========================================================
-      # 5. Configure and Compile
+      # 5. Configure and Compile Packages
       # ========================================================
 
       - name: Configure and Compile Packages
-
         shell: bash
-
         run: |
-
           set -euo pipefail
 
           cd sdk
@@ -338,29 +384,60 @@ jobs:
           )
 
           echo "========================================"
-          echo "Configure Packages"
+          echo "Initialize SDK Configuration"
           echo "========================================"
 
-          # Generate package configuration
-          for pkg in "${TARGET_PKGS[@]}"; do
+          # SDK 默认配置不存在时，生成默认配置
+          if [ ! -f .config ]; then
+            echo "No .config found. Generating default configuration..."
+            make defconfig
+          fi
 
+          # 检查配置文件
+          if [ ! -f .config ]; then
+            echo "ERROR: Failed to generate .config"
+            exit 1
+          fi
+
+          echo "SDK configuration initialized."
+
+          echo "========================================"
+          echo "Configure Passwall Packages"
+          echo "========================================"
+
+          for pkg in "${TARGET_PKGS[@]}"; do
+            echo "Enabling package: ${pkg}"
+
+            # 删除已有配置
             sed -i "/^CONFIG_PACKAGE_${pkg}=/d" .config
 
+            # 设置为模块
             echo "CONFIG_PACKAGE_${pkg}=m" >> .config
-
           done
 
-          # Resolve SDK configuration
+          echo "========================================"
+          echo "Resolve Package Configuration"
+          echo "========================================"
+
           make defconfig
 
-          echo "Configuration completed."
-
-          # ====================================================
-          # Compile packages from official Passwall directory
-          # ====================================================
+          echo "===== Verify Package Configuration ====="
 
           for pkg in "${TARGET_PKGS[@]}"; do
+            if ! grep -q "^CONFIG_PACKAGE_${pkg}=m" .config; then
+              echo "ERROR: ${pkg} is not configured as module!"
+              grep "CONFIG_PACKAGE_${pkg}" .config || true
+              exit 1
+            fi
 
+            echo "OK: ${pkg}"
+          done
+
+          echo "========================================"
+          echo "Compile Passwall Packages"
+          echo "========================================"
+
+          for pkg in "${TARGET_PKGS[@]}"; do
             echo ""
             echo "========================================"
             echo "Building: ${pkg}"
@@ -372,7 +449,6 @@ jobs:
               -j1
 
             echo "Successfully built: ${pkg}"
-
           done
 
           echo ""
