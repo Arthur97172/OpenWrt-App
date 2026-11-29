@@ -383,23 +383,29 @@ jobs:
             "sing-box"
           )
 
+          # ====================================================
+          # Initialize SDK Configuration
+          # ====================================================
+
           echo "========================================"
           echo "Initialize SDK Configuration"
           echo "========================================"
 
-          # SDK 默认配置不存在时，生成默认配置
           if [ ! -f .config ]; then
             echo "No .config found. Generating default configuration..."
             make defconfig
+          else
+            echo "Existing .config detected."
           fi
 
-          # 检查配置文件
           if [ ! -f .config ]; then
-            echo "ERROR: Failed to generate .config"
+            echo "ERROR: SDK .config initialization failed!"
             exit 1
           fi
 
-          echo "SDK configuration initialized."
+          # ====================================================
+          # Configure Target Packages
+          # ====================================================
 
           echo "========================================"
           echo "Configure Passwall Packages"
@@ -408,53 +414,92 @@ jobs:
           for pkg in "${TARGET_PKGS[@]}"; do
             echo "Enabling package: ${pkg}"
 
-            # 删除已有配置
             sed -i "/^CONFIG_PACKAGE_${pkg}=/d" .config
 
-            # 设置为模块
             echo "CONFIG_PACKAGE_${pkg}=m" >> .config
           done
 
-          echo "========================================"
-          echo "Resolve Package Configuration"
-          echo "========================================"
-
+          # Apply configuration
           make defconfig
 
-          echo "===== Verify Package Configuration ====="
+          # ====================================================
+          # Verify Package Configuration
+          # ====================================================
+
+          echo "========================================"
+          echo "Verify Package Configuration"
+          echo "========================================"
 
           for pkg in "${TARGET_PKGS[@]}"; do
-            if ! grep -q "^CONFIG_PACKAGE_${pkg}=m" .config; then
-              echo "ERROR: ${pkg} is not configured as module!"
-              grep "CONFIG_PACKAGE_${pkg}" .config || true
+            if grep -q "^CONFIG_PACKAGE_${pkg}=m$" .config; then
+              echo "OK: ${pkg} is enabled as module."
+            else
+              echo "ERROR: ${pkg} configuration was not retained!"
+              grep -E "^#?CONFIG_PACKAGE_${pkg}" .config || true
               exit 1
             fi
-
-            echo "OK: ${pkg}"
           done
 
+          # ====================================================
+          # Go Toolchain Diagnostics
+          # ====================================================
+
           echo "========================================"
-          echo "Compile Passwall Packages"
+          echo "Go Toolchain Information"
           echo "========================================"
+
+          echo "PATH: $PATH"
+
+          echo "Go executable:"
+          command -v go || true
+
+          echo "Go version:"
+          go version || true
+
+          echo "Host Go executable:"
+          if [ -x staging_dir/host/bin/go ]; then
+            staging_dir/host/bin/go version
+          else
+            echo "Host Go executable not found."
+          fi
+
+          echo "Go environment:"
+          go env GOVERSION GOROOT GOPATH || true
+
+          echo "========================================"
+          echo "Start Package Compilation"
+          echo "========================================"
+
+          # ====================================================
+          # Compile Packages
+          # ====================================================
 
           for pkg in "${TARGET_PKGS[@]}"; do
+
             echo ""
             echo "========================================"
-            echo "Building: ${pkg}"
+            echo "Compiling: ${pkg}"
             echo "========================================"
 
-            make \
-              "package/passwall-packages/${pkg}/compile" \
-              V=s \
-              -j1
+            make "package/passwall-packages/${pkg}/compile" V=s -j1
 
-            echo "Successfully built: ${pkg}"
+            echo ""
+            echo "SUCCESS: ${pkg} compiled successfully."
+
           done
+
+          # ====================================================
+          # Compilation Completed
+          # ====================================================
 
           echo ""
           echo "========================================"
-          echo "All Passwall packages compiled successfully."
+          echo "All Passwall Packages Compiled"
           echo "========================================"
+
+          for pkg in "${TARGET_PKGS[@]}"; do
+            echo "  - ${pkg}"
+          done
 
       # ========================================================
       # 6. Organize APK / IPK and Generate Build Report
