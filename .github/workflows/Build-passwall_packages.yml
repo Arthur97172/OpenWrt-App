@@ -51,11 +51,11 @@ jobs:
 
       - name: Download & Extract immortalwrt SDK
         run: |
+          set -e
           VER="${{ matrix.version }}"
           TARGET="${{ matrix.target }}"
           ARCH="${{ matrix.arch }}"
-          
-          # 根据版本自动匹配对应的 GCC 版本号
+
           case "${VER}" in
             "24.10.7")
               GCC_VER="13.3.0"
@@ -67,8 +67,7 @@ jobs:
               GCC_VER="14.3.0"
               ;;
           esac
-          
-          # 根据矩阵中的 target 映射出 SDK 文件名中的架构段（例如 x86/64 -> x86-64）
+
           case "${TARGET}" in
             "x86/64")
               TARGET_STR="x86-64"
@@ -83,21 +82,20 @@ jobs:
               TARGET_STR=$(echo "${TARGET}" | tr '/' '-')
               ;;
           esac
-          
+
           SDK_FILE="immortalwrt-sdk-${VER}-${TARGET_STR}_gcc-${GCC_VER}_musl.Linux-x86_64.tar.zst"
           URL="https://downloads.immortalwrt.org/releases/${VER}/targets/${TARGET}/${SDK_FILE}"
-          
+
           echo "Downloading SDK from: ${URL}"
           wget -q "${URL}" || { echo "Download failed!"; exit 1; }
-          
+
           tar -xf immortalwrt-sdk-*.tar.*
           rm immortalwrt-sdk-*.tar.*
           mv immortalwrt-sdk-* sdk
-          
+
           cd sdk
           echo ">>> 更新基础 feeds..."
           ./scripts/feeds update -a
-          ./scripts/feeds install -a
 
       - name: Clone and Copy Specified Packages
         run: |
@@ -107,7 +105,6 @@ jobs:
           echo ">>> 克隆 openwrt-passwall-packages 仓库..."
           git clone --depth=1 https://github.com/openwrt-Passwall/openwrt-passwall-packages.git /tmp/passwall_pkgs
 
-          # 指定你需要编译的 6 个核心包
           TARGET_PKGS=("dns2socks" "ipt2socks" "xray-core" "xray-plugin" "sing-box" "v2ray-plugin" "v2ray-geodata")
 
           for pkg in "${TARGET_PKGS[@]}"; do
@@ -125,12 +122,17 @@ jobs:
 
             if [ -n "$found_path" ] && [ -d "$found_path" ]; then
               echo "  ✓ 找到并复制 $pkg ($found_path)"
+              rm -rf "package/$pkg"
               cp -a "$found_path" package/
             else
               echo "  ✗ 错误：在仓库中未找到指定的包: $pkg"
               exit 1
             fi
           done
+
+          echo ">>> 重新安装 feeds 并刷新包索引..."
+          ./scripts/feeds install -a
+          rm -rf tmp/.packageinfo
 
       - name: Configure and Compile Packages
         run: |
