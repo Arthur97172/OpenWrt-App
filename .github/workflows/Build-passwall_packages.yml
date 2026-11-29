@@ -104,8 +104,8 @@ jobs:
           set -e
           cd sdk
 
-          echo ">>> 克隆 immortalwrt-passwall-packages 仓库..."
-          git clone --depth=1 https://github.com/immortalwrt-Passwall/immortalwrt-passwall-packages.git /tmp/passwall_pkgs
+          echo ">>> 克隆 openwrt-passwall-packages 仓库..."
+          git clone --depth=1 https://github.com/openwrt-Passwall/openwrt-passwall-packages.git /tmp/passwall_pkgs
 
           # 指定你需要编译的 6 个核心包
           TARGET_PKGS=("dns2socks" "ipt2socks" "xray-core" "xray-plugin" "sing-box" "v2ray-plugin" "v2ray-geodata")
