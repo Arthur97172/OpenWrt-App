@@ -419,7 +419,6 @@ jobs:
             echo "CONFIG_PACKAGE_${pkg}=m" >> .config
           done
 
-          # Apply configuration
           make defconfig
 
           # ====================================================
@@ -441,38 +440,59 @@ jobs:
           done
 
           # ====================================================
-          # Go Toolchain Diagnostics
+          # Diagnose OpenWrt Go Toolchain
           # ====================================================
 
+          echo ""
           echo "========================================"
-          echo "Go Toolchain Information"
+          echo "OpenWrt Go Toolchain Diagnosis"
           echo "========================================"
 
-          echo "PATH: $PATH"
-
-          echo "Go executable:"
+          echo ""
+          echo "1. Go version from PATH:"
           command -v go || true
-
-          echo "Go version:"
           go version || true
 
-          echo "Host Go executable:"
-          if [ -x staging_dir/host/bin/go ]; then
-            staging_dir/host/bin/go version
-          else
-            echo "Host Go executable not found."
-          fi
+          echo ""
+          echo "2. Searching SDK Go executables:"
 
-          echo "Go environment:"
-          go env GOVERSION GOROOT GOPATH || true
+          find staging_dir \
+            -type f \
+            -path "*/bin/go" \
+            -print 2>/dev/null | while read -r go_bin; do
 
+            echo "----------------------------------------"
+            echo "Go path: ${go_bin}"
+            "${go_bin}" version || true
+
+          done
+
+          echo ""
+          echo "3. Go version configuration:"
+
+          grep -R -n -E \
+            'GO_VERSION|GO_HOST_VERSION|GO_DEFAULT_VERSION' \
+            feeds/packages/lang/golang/ \
+            2>/dev/null | head -40 || true
+
+          echo ""
+          echo "4. Go-related environment variables:"
+
+          env | grep -E '^(GO|GOTOOLCHAIN|GOROOT|GOPATH)' || true
+
+          echo ""
           echo "========================================"
-          echo "Start Package Compilation"
+          echo "Go Toolchain Diagnosis Completed"
           echo "========================================"
 
           # ====================================================
           # Compile Packages
           # ====================================================
+
+          echo ""
+          echo "========================================"
+          echo "Start Package Compilation"
+          echo "========================================"
 
           for pkg in "${TARGET_PKGS[@]}"; do
 
