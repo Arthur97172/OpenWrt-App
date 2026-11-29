@@ -17,25 +17,25 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # --- 24.10.8 版本 ---
-          - version: "24.10.8"
+          # --- 24.10.7 版本 ---
+          - version: "24.10.7"
             target: "x86/64"
             arch: "x86_64"
-          - version: "24.10.8"
+          - version: "24.10.7"
             target: "armsr/armv8"
             arch: "aarch64_generic"
-          - version: "24.10.8"
+          - version: "24.10.7"
             target: "bcm27xx/bcm2710"
             arch: "aarch64_cortex-a53"
             
-          # --- 25.12.6 版本 ---
-          - version: "25.12.6"
+          # --- 25.12.2 版本 ---
+          - version: "25.12.2"
             target: "x86/64"
             arch: "x86_64"
-          - version: "25.12.6"
+          - version: "25.12.2"
             target: "armsr/armv8"
             arch: "aarch64_generic"
-          - version: "25.12.6"
+          - version: "25.12.2"
             target: "bcm27xx/bcm2710"
             arch: "aarch64_cortex-a53"
 
@@ -49,7 +49,7 @@ jobs:
           sudo apt-get install -y build-essential clang flex bison gawk gettext \
             git libncurses5-dev libssl-dev python3-setuptools rsync unzip zlib1g-dev file wget
 
-      - name: Download & Extract OpenWrt SDK
+      - name: Download & Extract immortalwrt SDK
         run: |
           VER="${{ matrix.version }}"
           TARGET="${{ matrix.target }}"
@@ -57,10 +57,10 @@ jobs:
           
           # 根据版本自动匹配对应的 GCC 版本号
           case "${VER}" in
-            "24.10.8")
+            "24.10.7")
               GCC_VER="13.3.0"
               ;;
-            "25.12.6")
+            "25.12.2")
               GCC_VER="14.3.0"
               ;;
             *)
@@ -84,15 +84,15 @@ jobs:
               ;;
           esac
           
-          SDK_FILE="openwrt-sdk-${VER}-${TARGET_STR}_gcc-${GCC_VER}_musl.Linux-x86_64.tar.zst"
-          URL="https://downloads.openwrt.org/releases/${VER}/targets/${TARGET}/${SDK_FILE}"
+          SDK_FILE="immortalwrt-sdk-${VER}-${TARGET_STR}_gcc-${GCC_VER}_musl.Linux-x86_64.tar.zst"
+          URL="https://downloads.immortalwrt.org/releases/${VER}/targets/${TARGET}/${SDK_FILE}"
           
           echo "Downloading SDK from: ${URL}"
           wget -q "${URL}" || { echo "Download failed!"; exit 1; }
           
-          tar -xf openwrt-sdk-*.tar.*
-          rm openwrt-sdk-*.tar.*
-          mv openwrt-sdk-* sdk
+          tar -xf immortalwrt-sdk-*.tar.*
+          rm immortalwrt-sdk-*.tar.*
+          mv immortalwrt-sdk-* sdk
           
           cd sdk
           echo ">>> 更新基础 feeds..."
@@ -104,8 +104,8 @@ jobs:
           set -e
           cd sdk
 
-          echo ">>> 克隆 openwrt-passwall-packages 仓库..."
-          git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git /tmp/passwall_pkgs
+          echo ">>> 克隆 immortalwrt-passwall-packages 仓库..."
+          git clone --depth=1 https://github.com/immortalwrt-Passwall/immortalwrt-passwall-packages.git /tmp/passwall_pkgs
 
           # 指定你需要编译的 6 个核心包
           TARGET_PKGS=("dns2socks" "ipt2socks" "xray-core" "xray-plugin" "sing-box" "v2ray-plugin" "v2ray-geodata")
