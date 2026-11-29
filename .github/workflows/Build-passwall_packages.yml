@@ -134,6 +134,21 @@ jobs:
           ./scripts/feeds install -a
           rm -rf tmp/.packageinfo
 
+      - name: Update Golang Feed for Go 1.24+
+        run: |
+          set -e
+          cd sdk
+
+          rm -rf feeds/packages/lang/golang
+          git clone --depth=1 --filter=blob:none --sparse https://github.com/openwrt/packages.git /tmp/openwrt_pkgs_golang
+          cd /tmp/openwrt_pkgs_golang
+          git sparse-checkout set lang/golang
+          cp -a lang/golang /home/runner/work/OpenWrt-App/OpenWrt-App/sdk/feeds/packages/lang/golang
+
+          cd /home/runner/work/OpenWrt-App/OpenWrt-App/sdk
+          rm -rf build_dir/hostpkg/go-* staging_dir/hostpkg/bin/go* staging_dir/hostpkg/lib/go* tmp/.packageinfo
+          ./scripts/feeds install -a -f -p packages golang
+
       - name: Configure and Compile Packages
         run: |
           set -e
