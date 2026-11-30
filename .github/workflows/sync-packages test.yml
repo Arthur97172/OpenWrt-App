@@ -1,4 +1,4 @@
-name: Sync OpenWrt Packages Test
+name: Sync PassWall Packages
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build:
-    name: Build (${{ matrix.version }} - ${{ matrix.target }})
+    name: Build (${{ matrix.version }} - ${{ matrix.arch }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -48,11 +48,10 @@ jobs:
 
       - name: Download & Extract OpenWrt SDK
         run: |
+          set -e
           VER="${{ matrix.version }}"
           TARGET="${{ matrix.target }}"
-          ARCH="${{ matrix.arch }}"
 
-          # 根据版本自动匹配对应的 GCC 版本号
           case "${VER}" in
             "24.10.8")
               GCC_VER="13.3.0"
@@ -65,7 +64,6 @@ jobs:
               ;;
           esac
 
-          # 根据矩阵中的 target 映射出 SDK 文件名中的架构段（例如 x86/64 -> x86-64）
           case "${TARGET}" in
             "x86/64")
               TARGET_STR="x86-64"
@@ -85,71 +83,77 @@ jobs:
           URL="https://downloads.openwrt.org/releases/${VER}/targets/${TARGET}/${SDK_FILE}"
 
           echo "Downloading SDK from: ${URL}"
-          wget -q "${URL}" || { echo "Download failed!"; exit 1; }
+          wget -q "${URL}" || { echo "Download failed: ${URL}"; exit 1; }
 
-          tar -xf openwrt-sdk-*.tar.*
-          rm openwrt-sdk-*.tar.*
+          tar -xf "${SDK_FILE}"
+          rm -f "${SDK_FILE}"
           mv openwrt-sdk-* sdk
 
+      - name: Setup Feeds & Clone PassWall Packages
+        run: |
+          set -e
           cd sdk
-          echo ">>> 更新基础 feeds..."
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: Clone Netspeedtest
-        run: |
-          set -e
-          cd sdk/package
+          # 克隆 passwall-packages 到 package/passwall_pkgs，便于直接 make package/passwall_pkgs/...
+          rm -rf package/passwall_pkgs
+          git clone --depth=1 https://github.com/xiaorouji/openwrt-passwall-packages.git package/passwall_pkgs
 
-          echo ">>> 克隆 Netspeedtest 主仓库..."
-          git clone --depth=1 https://github.com/muink/luci-app-netspeedtest tmp_netspeedtest
-          if [ -d "tmp_netspeedtest/luci-app-netspeedtest" ]; then
-            cp -a tmp_netspeedtest/luci-app-netspeedtest ./
-          else
-            cp -a tmp_netspeedtest ./luci-app-netspeedtest
-          fi
-          rm -rf tmp_netspeedtest
-
-      - name: Configure and Fast Compile
+      - name: Configure and Compile Packages
         run: |
           set -e
           cd sdk
 
-          # 写入 Netspeedtest 及其语言包配置
-          echo "CONFIG_PACKAGE_luci-app-netspeedtest=m" >> .config
-          echo "CONFIG_PACKAGE_luci-i18n-netspeedtest-zh-cn=m" >> .config
-
           make defconfig
-          echo ">>> 开始精准快速编译 Netspeedtest..."
+          for pkg in dns2socks ipt2socks ip2socks xray-plugin; do
+            if [ -d "package/passwall_pkgs/${pkg}" ]; then
+              echo "CONFIG_PACKAGE_${pkg}=m" >> .config
+            fi
+          done
+          make defconfig
 
-          # 只编译 Netspeedtest 目标，1-2 分钟即可完成
-          make package/luci-app-netspeedtest/compile V=s -j$(nproc) || make package/luci-app-netspeedtest/compile V=s -j1
+          # 预编译 Go 宿主环境（xray-plugin 依赖）
+          if [ -d "package/passwall_pkgs/xray-plugin" ]; then
+            make feeds/packages/lang/golang/host/compile V=s -j$(nproc) || true
+          fi
+
+          for pkg in dns2socks ipt2socks ip2socks xray-plugin; do
+            if [ -d "package/passwall_pkgs/${pkg}" ]; then
+              echo ">>> 开始编译 ${pkg}..."
+              make "package/passwall_pkgs/${pkg}/compile" V=s -j$(nproc) || \
+                make "package/passwall_pkgs/${pkg}/compile" V=s -j1
+            fi
+          done
 
       - name: Organize Packages
         run: |
+          set -e
           ARCH="${{ matrix.arch }}"
 
-          mkdir -p output/apk/${ARCH}/netspeedtest
-          mkdir -p output/ipk/${ARCH}/netspeedtest
+          mkdir -p "output/apk/${ARCH}/passwall_pkgs"
+          mkdir -p "output/ipk/${ARCH}/passwall_pkgs"
 
-          echo "=== 提取 Netspeedtest 编译产物 ==="
+          echo "=== 提取 dns2socks / ipt2socks(ip2socks) / xray-plugin 产物 ==="
           find sdk/bin/ -type f \( -name "*.apk" -o -name "*.ipk" \) | while read -r f; do
             filename=$(basename "$f")
-
-            # 提取 Netspeedtest 及其关联包（包含 luci-app-netspeedtest 和 luci-i18n-netspeedtest-zh-cn）
-            if [[ "$filename" == *"netspeedtest"* ]]; then
-              if [[ "$f" == *luci-app-netspeedtest-*.apk || "$f" == *luci-i18n-netspeedtest-zh-cn-*.apk ]]; then
-                cp -v "$f" output/apk/${ARCH}/netspeedtest/
-              elif [[ "$f" == *luci-app-netspeedtest_*.ipk || "$f" == *luci-i18n-netspeedtest-zh-cn_*.ipk ]]; then
-                cp -v "$f" output/ipk/${ARCH}/netspeedtest/
-              fi
-            fi
+            case "$filename" in
+              dns2socks*|ipt2socks*|ip2socks*|xray-plugin*)
+                if [[ "$filename" == *.apk ]]; then
+                  cp -v "$f" "output/apk/${ARCH}/passwall_pkgs/"
+                elif [[ "$filename" == *.ipk ]]; then
+                  cp -v "$f" "output/ipk/${ARCH}/passwall_pkgs/"
+                fi
+                ;;
+            esac
           done
+
+          ls -lh "output/apk/${ARCH}/passwall_pkgs/" "output/ipk/${ARCH}/passwall_pkgs/" || true
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: netspeedtest-${{ matrix.version }}-${{ matrix.arch }}
+          name: passwall-pkg-${{ matrix.version }}-${{ matrix.arch }}
           path: output/
 
   commit:
@@ -171,12 +175,10 @@ jobs:
         run: |
           set -e
           for arch in x86_64 aarch64_cortex-a53 aarch64_generic; do
-            mkdir -p "apk/${arch}/netspeedtest" "ipk/${arch}/netspeedtest"
-            # 清理旧版本包，仅保留本次最新构建产物
-            rm -f "apk/${arch}/netspeedtest/"*.apk "ipk/${arch}/netspeedtest/"*.ipk
+            mkdir -p "apk/${arch}/passwall_pkgs" "ipk/${arch}/passwall_pkgs"
+            rm -f "apk/${arch}/passwall_pkgs/"*.apk "ipk/${arch}/passwall_pkgs/"*.ipk
           done
 
-          # 将各 job 的 output/（apk/、ipk/）合并到仓库根目录
           for art_dir in downloaded-artifacts/*; do
             [ -d "$art_dir" ] || continue
             cp -rn "$art_dir"/* . 2>/dev/null || true
@@ -196,7 +198,7 @@ jobs:
             echo "没有检测到文件更改，跳过提交"
           else
             git diff --staged --stat
-            git commit -m "自动同步 Netspeedtest 纯净中文版组件 - $(date +'%Y-%m-%d %H:%M:%S')"
+            git commit -m "自动同步 passwall_pkgs 组件 - $(date +'%Y-%m-%d %H:%M:%S')"
 
             git pull --rebase origin main
             git push origin main
