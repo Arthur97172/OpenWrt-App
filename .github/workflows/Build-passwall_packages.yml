@@ -1,143 +1,74 @@
-
-name: Build Latest Passwall Packages
+name: Build Passwall Packages
 
 on:
   workflow_dispatch:
-
   schedule:
-    # UTC 19:00 = 北京时间次日 03:00
-    # 每两天触发一次（按 UTC 日期）
+    # 北京时间每两天凌晨 3:00 自动触发 (UTC 19:00)
     - cron: '0 19 */2 * *'
 
 permissions:
   contents: write
 
-# 防止同一工作流重复运行造成提交冲突
-concurrency:
-  group: build-passwall-packages
-  cancel-in-progress: false
-
 jobs:
-
-  # ============================================================
-  # Job 1: Build Packages
-  # ============================================================
-
   build:
-
     name: Build (${{ matrix.version }} - ${{ matrix.target }})
-
     runs-on: ubuntu-latest
-
-    timeout-minutes: 360
-
     strategy:
       fail-fast: false
-
       matrix:
         include:
-
-          # ----------------------------------------------------
-          # OpenWrt 24.10.8
-          # ----------------------------------------------------
-
-          - version: "24.10.8"
+          # --- 24.10.7 版本 ---
+          - version: "24.10.7"
             target: "x86/64"
             arch: "x86_64"
-            gcc: "13.3.0"
-
-          - version: "24.10.8"
+          - version: "24.10.7"
             target: "armsr/armv8"
             arch: "aarch64_generic"
-            gcc: "13.3.0"
-
-          - version: "24.10.8"
+          - version: "24.10.7"
             target: "bcm27xx/bcm2710"
             arch: "aarch64_cortex-a53"
-            gcc: "13.3.0"
-
-          # ----------------------------------------------------
-          # OpenWrt 25.12.8
-          # ----------------------------------------------------
-
-          - version: "25.12.8"
+            
+          # --- 25.12.2 版本 ---
+          - version: "25.12.2"
             target: "x86/64"
             arch: "x86_64"
-            gcc: "14.3.0"
-
-          - version: "25.12.8"
+          - version: "25.12.2"
             target: "armsr/armv8"
             arch: "aarch64_generic"
-            gcc: "14.3.0"
-
-          - version: "25.12.8"
+          - version: "25.12.2"
             target: "bcm27xx/bcm2710"
             arch: "aarch64_cortex-a53"
-            gcc: "14.3.0"
 
     steps:
-
-      # ========================================================
-      # 1. Checkout
-      # ========================================================
-
       - name: Checkout Repository
-
         uses: actions/checkout@v4
 
-        with:
-          fetch-depth: 0
-
-      # ========================================================
-      # 2. Install Build Dependencies
-      # ========================================================
-
       - name: Setup Build Environment
-
         run: |
-
           sudo apt-get update
+          sudo apt-get install -y build-essential clang flex bison gawk gettext \
+            git libncurses5-dev libssl-dev python3-setuptools rsync unzip zlib1g-dev file wget
 
-          sudo apt-get install -y \
-            build-essential \
-            clang \
-            flex \
-            bison \
-            gawk \
-            gettext \
-            git \
-            libncurses-dev \
-            libssl-dev \
-            python3-setuptools \
-            rsync \
-            unzip \
-            zlib1g-dev \
-            file \
-            wget \
-            zstd
-
-      # ========================================================
-      # 3. Download OpenWrt SDK
-      # ========================================================
-
-      - name: Download and Extract OpenWrt SDK
-        shell: bash
+      - name: Download & Extract immortalwrt SDK
         run: |
-          set -euo pipefail
-
           VER="${{ matrix.version }}"
           TARGET="${{ matrix.target }}"
-          GCC_VER="${{ matrix.gcc }}"
-
-          echo "========================================"
-          echo "OpenWrt SDK Information"
-          echo "========================================"
-          echo "Version: ${VER}"
-          echo "Target: ${TARGET}"
-          echo "Architecture: ${{ matrix.arch }}"
-          echo "GCC: ${GCC_VER}"
-
-          # Map target name to SDK filename
+          ARCH="${{ matrix.arch }}"
+          
+          # 根据版本自动匹配对应的 GCC 版本号
+          case "${VER}" in
+            "24.10.7")
+              GCC_VER="13.3.0"
+              ;;
+            "25.12.2")
+              GCC_VER="14.3.0"
+              ;;
+            *)
+              GCC_VER="14.3.0"
+              ;;
+          esac
+          
+          # 根据矩阵中的 target 映射出 SDK 文件名中的架构段（例如 x86/64 -> x86-64）
           case "${TARGET}" in
             "x86/64")
               TARGET_STR="x86-64"
@@ -149,764 +80,157 @@ jobs:
               TARGET_STR="bcm27xx-bcm2710"
               ;;
             *)
-              TARGET_STR="${TARGET//\//-}"
+              TARGET_STR=$(echo "${TARGET}" | tr '/' '-')
               ;;
           esac
-
-          SDK_FILE="OpenWrt-sdk-${VER}-${TARGET_STR}_gcc-${GCC_VER}_musl.Linux-x86_64.tar.zst"
-
-          URL="https://downloads.OpenWrt.org/releases/${VER}/targets/${TARGET}/${SDK_FILE}"
-
-          echo "========================================"
-          echo "Downloading SDK"
-          echo "========================================"
-          echo "URL: ${URL}"
-
-          wget -nv "${URL}" -O "${SDK_FILE}"
-
-          if [ ! -s "${SDK_FILE}" ]; then
-            echo "ERROR: SDK download failed or file is empty!"
-            exit 1
-          fi
-
-          echo "SDK downloaded successfully."
-
-          # ====================================================
-          # Extract SDK
-          # ====================================================
-
-          echo "========================================"
-          echo "Extracting SDK"
-          echo "========================================"
-
-          tar --zstd -xf "${SDK_FILE}"
-
-          rm -f "${SDK_FILE}"
-
-          SDK_DIR=$(find . \
-            -mindepth 1 \
-            -maxdepth 1 \
-            -type d \
-            -name "openwrt-sdk-*" \
-            -print -quit)
-
-          if [ -z "${SDK_DIR}" ]; then
-            echo "ERROR: SDK extraction failed!"
-            exit 1
-          fi
-
-          mv "${SDK_DIR}" sdk
-
-          echo "SDK extracted successfully."
-
-          # ====================================================
-          # Update Feeds
-          # ====================================================
-
+          
+          SDK_FILE="immortalwrt-sdk-${VER}-${TARGET_STR}_gcc-${GCC_VER}_musl.Linux-x86_64.tar.zst"
+          URL="https://downloads.immortalwrt.org/releases/${VER}/targets/${TARGET}/${SDK_FILE}"
+          
+          echo "Downloading SDK from: ${URL}"
+          wget -q "${URL}" || { echo "Download failed!"; exit 1; }
+          
+          tar -xf immortalwrt-sdk-*.tar.*
+          rm immortalwrt-sdk-*.tar.*
+          mv immortalwrt-sdk-* sdk
+          
           cd sdk
-
-          echo "========================================"
-          echo "Updating SDK Feeds"
-          echo "========================================"
-
+          echo ">>> 更新基础 feeds..."
           ./scripts/feeds update -a
-
           ./scripts/feeds install -a
 
-          echo "Feeds updated successfully."
-
-          # ====================================================
-          # Initialize SDK Configuration
-          # ====================================================
-
-          echo "========================================"
-          echo "Initialize SDK Configuration"
-          echo "========================================"
-
-          # Remove any incomplete configuration
-          if [ -f .config ]; then
-            echo "Existing .config detected."
-          else
-            echo "No .config found. Generating default configuration..."
-          fi
-
-          # Generate SDK default configuration
-          make defconfig
-
-          # Verify configuration
-          if [ ! -f .config ]; then
-            echo "ERROR: Failed to initialize SDK .config!"
-            exit 1
-          fi
-
-          echo "SDK configuration initialized successfully."
-
-          # Display basic configuration information
-          echo "========================================"
-          echo "SDK Configuration Summary"
-          echo "========================================"
-
-          grep -E \
-            '^(CONFIG_TARGET|CONFIG_ARCH|CONFIG_CPU_TYPE)' \
-            .config || true
-
-          echo "========================================"
-          echo "SDK Preparation Completed"
-          echo "========================================"
-
-      # ========================================================
-      # 4. Clone Latest Official Passwall Packages
-      # ========================================================
-
-      - name: Clone Latest Passwall Packages
-
-        shell: bash
-
+      - name: Clone and Copy Specified Packages
         run: |
-
-          set -euo pipefail
-
+          set -e
           cd sdk
 
-          echo "========================================"
-          echo "Removing Old Passwall Packages"
-          echo "========================================"
+          echo ">>> 克隆 openwrt-passwall-packages 仓库..."
+          git clone --depth=1 https://github.com/openwrt-Passwall/openwrt-passwall-packages.git /tmp/passwall_pkgs
 
-          # Packages maintained by Passwall
-          TARGET_PKGS=(
-            "dns2socks"
-            "ipt2socks"
-            "xray-core"
-            "xray-plugin"
-            "sing-box"
-          )
-
-          # Official Passwall package list
-          OLD_PKGS=(
-            "xray-core"
-            "v2ray-geodata"
-            "sing-box"
-            "chinadns-ng"
-            "dns2socks"
-            "hysteria"
-            "ipt2socks"
-            "microsocks"
-            "naiveproxy"
-            "shadowsocks-rust"
-            "shadowsocksr-libev"
-            "simple-obfs"
-            "tcping"
-            "v2ray-plugin"
-            "xray-plugin"
-            "geoview"
-            "shadow-tls"
-            "smartdns"
-          )
-
-          # Remove old feed package definitions
-          for pkg in "${OLD_PKGS[@]}"; do
-
-            rm -rf "feeds/packages/net/${pkg}"
-
-            # Remove possible feed symlinks
-            rm -f "package/feeds/packages/${pkg}"
-
-          done
-
-          echo "Old package definitions removed."
-
-          # ====================================================
-          # Clone official latest source
-          # ====================================================
-
-          echo "Cloning official Passwall repository..."
-
-          git clone \
-            --depth=1 \
-            --single-branch \
-            --branch main \
-            https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git \
-            package/passwall-packages
-
-          cd package/passwall-packages
-
-          echo "========================================"
-          echo "Passwall Git Information"
-          echo "========================================"
-
-          git remote -v
-
-          git branch --show-current
-
-          PASSWALL_COMMIT=$(git rev-parse HEAD)
-
-          echo "Commit: ${PASSWALL_COMMIT}"
-
-          echo "========================================"
-          echo "Checking Package Makefiles"
-          echo "========================================"
+          # 指定你需要编译的 6 个核心包
+          TARGET_PKGS=("dns2socks" "ipt2socks" "xray-core" "xray-plugin" "sing-box" "v2ray-plugin" "v2ray-geodata")
+          TARGET_PKGS=("dns2socks" "ipt2socks" "xray-core" "xray-plugin" "sing-box" "v2ray-plugin" "v2ray-geodata")
 
           for pkg in "${TARGET_PKGS[@]}"; do
+            found_path=""
+            for search_dir in "/tmp/passwall_pkgs/$pkg" "/tmp/passwall_pkgs/net/$pkg" "/tmp/passwall_pkgs/libs/$pkg"; do
+              if [ -d "$search_dir" ]; then
+                found_path="$search_dir"
+                break
+              fi
+            done
 
-            if [ ! -f "${pkg}/Makefile" ]; then
-              echo "ERROR: Package not found: ${pkg}"
-              exit 1
+            if [ -z "$found_path" ]; then
+              found_path=$(find /tmp/passwall_pkgs -maxdepth 3 -type d -name "$pkg" | head -n1)
             fi
 
-            echo ""
-            echo "===== ${pkg} ====="
-
-            grep -E \
-              '^(PKG_NAME|PKG_VERSION|PKG_RELEASE|PKG_SOURCE_VERSION):=' \
-              "${pkg}/Makefile" || true
-
+            if [ -n "$found_path" ] && [ -d "$found_path" ]; then
+              echo "  ✓ 找到并复制 $pkg ($found_path)"
+              cp -a "$found_path" package/
+            else
+              echo "  ✗ 错误：在仓库中未找到指定的包: $pkg"
+              exit 1
+            fi
           done
-
-          echo "All target packages verified."
-
-      # ========================================================
-      # 5. Configure and Compile Packages
-      # ========================================================
 
       - name: Configure and Compile Packages
-        shell: bash
         run: |
-          set -euo pipefail
-
+          set -e
           cd sdk
 
-          TARGET_PKGS=(
-            "dns2socks"
-            "ipt2socks"
-            "xray-core"
-            "xray-plugin"
-            "sing-box"
-          )
+          #TARGET_PKGS=("dns2socks" "ipt2socks" "xray-core" "xray-plugin" "sing-box")
+          TARGET_PKGS=("dns2socks")
 
-          # ====================================================
-          # Initialize SDK Configuration
-          # ====================================================
-
-          echo "========================================"
-          echo "Initialize SDK Configuration"
-          echo "========================================"
-
-          if [ ! -f .config ]; then
-            echo "No .config found. Generating default configuration..."
-            make defconfig
-          else
-            echo "Existing .config detected."
-          fi
-
-          if [ ! -f .config ]; then
-            echo "ERROR: SDK .config initialization failed!"
-            exit 1
-          fi
-
-          # ====================================================
-          # Configure Target Packages
-          # ====================================================
-
-          echo "========================================"
-          echo "Configure Passwall Packages"
-          echo "========================================"
-
+          # 写入配置，指定编译为模块 (m)
           for pkg in "${TARGET_PKGS[@]}"; do
-            echo "Enabling package: ${pkg}"
-
-            sed -i "/^CONFIG_PACKAGE_${pkg}=/d" .config
-
-            echo "CONFIG_PACKAGE_${pkg}=m" >> .config
+            echo "CONFIG_PACKAGE_$pkg=m" >> .config
           done
 
           make defconfig
+          echo "配置完成，开始白名单编译..."
 
-          # ====================================================
-          # Verify Package Configuration
-          # ====================================================
-
-          echo "========================================"
-          echo "Verify Package Configuration"
-          echo "========================================"
-
+          # 仅循环编译指定的 6 个包
           for pkg in "${TARGET_PKGS[@]}"; do
-            if grep -q "^CONFIG_PACKAGE_${pkg}=m$" .config; then
-              echo "OK: ${pkg} is enabled as module."
-            else
-              echo "ERROR: ${pkg} configuration was not retained!"
-              grep -E "^#?CONFIG_PACKAGE_${pkg}" .config || true
-              exit 1
-            fi
-          done
-
-          # ====================================================
-          # Diagnose OpenWrt Go Toolchain
-          # ====================================================
-
-          echo ""
-          echo "========================================"
-          echo "OpenWrt Go Toolchain Diagnosis"
-          echo "========================================"
-
-          echo ""
-          echo "1. Go version from PATH:"
-          command -v go || true
-          go version || true
-
-          echo ""
-          echo "2. Searching SDK Go executables:"
-
-          find staging_dir \
-            -type f \
-            -path "*/bin/go" \
-            -print 2>/dev/null | while read -r go_bin; do
-
-            echo "----------------------------------------"
-            echo "Go path: ${go_bin}"
-            "${go_bin}" version || true
-
-          done
-
-          echo ""
-          echo "3. Go version configuration:"
-
-          grep -R -n -E \
-            'GO_VERSION|GO_HOST_VERSION|GO_DEFAULT_VERSION' \
-            feeds/packages/lang/golang/ \
-            2>/dev/null | head -40 || true
-
-          echo ""
-          echo "4. Go-related environment variables:"
-
-          env | grep -E '^(GO|GOTOOLCHAIN|GOROOT|GOPATH)' || true
-
-          echo ""
-          echo "========================================"
-          echo "Go Toolchain Diagnosis Completed"
-          echo "========================================"
-
-          # ====================================================
-          # Compile Packages
-          # ====================================================
-
-          echo ""
-          echo "========================================"
-          echo "Start Package Compilation"
-          echo "========================================"
-
-          for pkg in "${TARGET_PKGS[@]}"; do
-
             echo ""
-            echo "========================================"
-            echo "Compiling: ${pkg}"
-            echo "========================================"
-
-            make "package/passwall-packages/${pkg}/compile" V=s -j1
-
-            echo ""
-            echo "SUCCESS: ${pkg} compiled successfully."
-
+            echo "======== 开始编译 $pkg ========"
+            make package/$pkg/compile V=s -j$(nproc) || make package/$pkg/compile V=s -j1
           done
 
-          # ====================================================
-          # Compilation Completed
-          # ====================================================
+          echo "======== 全部指定包编译完成 ========"
 
-          echo ""
-          echo "========================================"
-          echo "All Passwall Packages Compiled"
-          echo "========================================"
-
-          for pkg in "${TARGET_PKGS[@]}"; do
-            echo "  - ${pkg}"
-          done
-
-      # ========================================================
-      # 6. Organize APK / IPK and Generate Build Report
-      # ========================================================
-
-      - name: Organize Packages and Generate Report
-
-        shell: bash
-
+      - name: Organize Packages
         run: |
-
-          set -euo pipefail
-
-          VER="${{ matrix.version }}"
           ARCH="${{ matrix.arch }}"
+          
+          mkdir -p output/apk/${ARCH}/passwall_pkgs
+          mkdir -p output/ipk/${ARCH}/passwall_pkgs
 
-          TARGET_PKGS=(
-            "dns2socks"
-            "ipt2socks"
-            "xray-core"
-            "xray-plugin"
-            "sing-box"
-          )
+          #TARGET_PKGS=("dns2socks" "ipt2socks" "xray-core" "xray-plugin" "sing-box")
+          TARGET_PKGS=("dns2socks")
 
-          APK_DIR="output/apk/${VER}/${ARCH}/passwall_pkgs"
-          IPK_DIR="output/ipk/${VER}/${ARCH}/passwall_pkgs"
+          echo "=== 正在精准提取目标编译产物 ==="
+          find sdk/bin/packages/ -type f \( -name "*.apk" -o -name "*.ipk" \) | while read -r f; do
+            filename=$(basename "$f")
+            matched=false
+            
+            for pkg in "${TARGET_PKGS[@]}"; do
+              if [[ "$filename" == "$pkg"* ]]; then
+                matched=true
+                break
+              fi
+            done
 
-          REPORT="output/build-info-${VER}-${ARCH}.txt"
-
-          mkdir -p "${APK_DIR}"
-          mkdir -p "${IPK_DIR}"
-
-          mkdir -p output
-
-          echo "========================================"
-          echo "Build Information"
-          echo "========================================"
-
-          {
-            echo "OpenWrt Version: ${VER}"
-            echo "Target: ${{ matrix.target }}"
-            echo "Architecture: ${ARCH}"
-            echo "GCC: ${{ matrix.gcc }}"
-            echo "Passwall Repository:"
-            echo "https://github.com/Openwrt-Passwall/openwrt-passwall-packages"
-            echo ""
-            echo "Passwall Commit:"
-            git -C sdk/package/passwall-packages rev-parse HEAD
-            echo ""
-            echo "Package Information:"
-            echo ""
-          } > "${REPORT}"
-
-          # ====================================================
-          # Extract exact target packages
-          # ====================================================
-
-          for pkg in "${TARGET_PKGS[@]}"; do
-
-            echo ""
-            echo "========================================"
-            echo "Extracting: ${pkg}"
-            echo "========================================"
-
-            FOUND=0
-
-            while IFS= read -r -d '' f; do
-
-              filename=$(basename "${f}")
-
-              case "${filename}" in
-
-                "${pkg}_"*|"${pkg}-"*)
-                  ;;
-
-                *)
-                  continue
-                  ;;
-
-              esac
-
-              case "${f}" in
-
-                *.apk)
-                  cp -v "${f}" "${APK_DIR}/"
-                  ;;
-
-                *.ipk)
-                  cp -v "${f}" "${IPK_DIR}/"
-                  ;;
-
-                *)
-                  continue
-                  ;;
-
-              esac
-
-              FOUND=$((FOUND + 1))
-
-            done < <(
-              find sdk/bin/packages \
-                -type f \
-                \( -name "*.apk" -o -name "*.ipk" \) \
-                -print0
-            )
-
-            if [ "${FOUND}" -eq 0 ]; then
-
-              echo "ERROR: No compiled package found for ${pkg}"
-
-              exit 1
-
+            if [ "$matched" = true ]; then
+              if [[ "$f" == *.apk ]]; then
+                cp -v "$f" output/apk/${ARCH}/passwall_pkgs/
+              elif [[ "$f" == *.ipk ]]; then
+                cp -v "$f" output/ipk/${ARCH}/passwall_pkgs/
+              fi
             fi
-
-            echo "${pkg}: ${FOUND} package file(s)" \
-              >> "${REPORT}"
-
           done
 
-          # ====================================================
-          # Generate package version and SHA256 report
-          # ====================================================
-
-          {
-            echo ""
-            echo "========================================"
-            echo "Generated Package Files"
-            echo "========================================"
-          } >> "${REPORT}"
-
-          find output/apk output/ipk \
-            -type f \
-            \( -name "*.apk" -o -name "*.ipk" \) \
-            -print0 |
-          while IFS= read -r -d '' f; do
-
-            echo "" >> "${REPORT}"
-
-            echo "$(basename "${f}")" >> "${REPORT}"
-
-            sha256sum "${f}" >> "${REPORT}"
-
-          done
-
-          echo ""
-          echo "========================================"
-          echo "Final Package List"
-          echo "========================================"
-
-          find output/apk output/ipk \
-            -type f \
-            \( -name "*.apk" -o -name "*.ipk" \) \
-            -printf '%f\n'
-
-          echo ""
-          echo "Build report generated: ${REPORT}"
-
-      # ========================================================
-      # 7. Upload Build Artifact
-      # ========================================================
-
-      - name: Upload Build Artifact
-
+      - name: Upload Artifact
         uses: actions/upload-artifact@v4
-
         with:
           name: pkgs-${{ matrix.version }}-${{ matrix.arch }}
-
           path: output/
 
-          if-no-files-found: error
-
-          retention-days: 14
-
-
-  # ============================================================
-  # Job 2: Merge and Commit
-  # ============================================================
-
   commit:
-
-    name: Merge and Push Packages
-
+    name: Commit & Push Packages
     needs: build
-
     runs-on: ubuntu-latest
-
     steps:
-
-      # ========================================================
-      # 1. Checkout
-      # ========================================================
-
       - name: Checkout Repository
-
         uses: actions/checkout@v4
-
         with:
           fetch-depth: 0
 
-      # ========================================================
-      # 2. Download All Artifacts
-      # ========================================================
-
-      - name: Download All Build Artifacts
-
+      - name: Download All Artifacts
         uses: actions/download-artifact@v4
-
         with:
           path: downloaded-artifacts
-          pattern: pkgs-*
-          merge-multiple: true
 
-      # ========================================================
-      # 3. Merge and Clean Old Packages
-      # ========================================================
-
-      - name: Merge and Clean Packages
-
-        shell: bash
-
+      - name: Merge and Clean Files
         run: |
+          mkdir -p apk/x86_64/passwall_pkgs apk/aarch64_cortex-a53/passwall_pkgs apk/aarch64_generic/passwall_pkgs
+          mkdir -p ipk/x86_64/passwall_pkgs ipk/aarch64_cortex-a53/passwall_pkgs ipk/aarch64_generic/passwall_pkgs
 
-          set -euo pipefail
-
-          TARGET_PKGS=(
-            "dns2socks"
-            "ipt2socks"
-            "xray-core"
-            "xray-plugin"
-            "sing-box"
-          )
-
-          mkdir -p apk
-          mkdir -p ipk
-          mkdir -p build-info
-
-          echo "========================================"
-          echo "Merging APK / IPK Packages"
-          echo "========================================"
-
-          # ====================================================
-          # Merge APK packages
-          # ====================================================
-
-          if [ -d downloaded-artifacts/output/apk ]; then
-
-            while IFS= read -r -d '' src; do
-
-              relative="${src#downloaded-artifacts/output/apk/}"
-
-              version=$(echo "${relative}" | cut -d '/' -f1)
-              arch=$(echo "${relative}" | cut -d '/' -f2)
-
-              dest="apk/${version}/${arch}/passwall_pkgs"
-
-              mkdir -p "${dest}"
-
-              # Remove old versions of target packages only
-              for pkg in "${TARGET_PKGS[@]}"; do
-
-                find "${dest}" \
-                  -maxdepth 1 \
-                  -type f \
-                  \( -name "${pkg}_*" -o -name "${pkg}-*" \) \
-                  -delete
-
-              done
-
-              cp -af "${src}/." "${dest}/"
-
-            done < <(
-              find downloaded-artifacts/output/apk \
-                -mindepth 2 \
-                -maxdepth 2 \
-                -type d \
-                -print0
-            )
-
-          fi
-
-          # ====================================================
-          # Merge IPK packages
-          # ====================================================
-
-          if [ -d downloaded-artifacts/output/ipk ]; then
-
-            while IFS= read -r -d '' src; do
-
-              relative="${src#downloaded-artifacts/output/ipk/}"
-
-              version=$(echo "${relative}" | cut -d '/' -f1)
-              arch=$(echo "${relative}" | cut -d '/' -f2)
-
-              dest="ipk/${version}/${arch}/passwall_pkgs"
-
-              mkdir -p "${dest}"
-
-              # Remove old versions of target packages only
-              for pkg in "${TARGET_PKGS[@]}"; do
-
-                find "${dest}" \
-                  -maxdepth 1 \
-                  -type f \
-                  \( -name "${pkg}_*" -o -name "${pkg}-*" \) \
-                  -delete
-
-              done
-
-              cp -af "${src}/." "${dest}/"
-
-            done < <(
-              find downloaded-artifacts/output/ipk \
-                -mindepth 2 \
-                -maxdepth 2 \
-                -type d \
-                -print0
-            )
-
-          fi
-
-          # ====================================================
-          # Merge build reports
-          # ====================================================
-
-          if [ -d downloaded-artifacts/output ]; then
-
-            find downloaded-artifacts/output \
-              -maxdepth 1 \
-              -type f \
-              -name "build-info-*.txt" \
-              -exec cp -f {} build-info/ \;
-
-          fi
-
-          echo "Package merge completed."
-
-          echo ""
-          echo "========================================"
-          echo "Final Repository Structure"
-          echo "========================================"
-
-          find apk ipk build-info -type f | sort
-
+          cp -rn downloaded-artifacts/*/* . || true
           rm -rf downloaded-artifacts
 
-      # ========================================================
-      # 4. Commit and Push
-      # ========================================================
-
-      - name: Commit and Push Changes
-
-        shell: bash
-
+      - name: Commit and push changes
         run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
 
-          set -euo pipefail
-
-          git config --local \
-            user.email "github-actions[bot]@users.noreply.github.com"
-
-          git config --local \
-            user.name "github-actions[bot]"
-
-          git add apk/ ipk/ build-info/
+          git add apk/ ipk/
 
           if git diff --staged --quiet; then
-
-            echo "No package changes detected."
-
+            echo "没有检测到文件更改，跳过提交"
           else
-
-            echo "========================================"
-            echo "Commit Package Updates"
-            echo "========================================"
-
             git diff --staged --stat
-
-            git commit -m \
-              "Update Passwall packages - $(date -u +'%Y-%m-%d %H:%M:%S UTC')"
-
-            BRANCH="${GITHUB_REF_NAME}"
-
-            git pull --rebase origin "${BRANCH}"
-
-            git push origin "HEAD:${BRANCH}"
-
-            echo "Package updates pushed successfully."
-
+            git commit -m "自动同步 Passwall 核心组件 - $(date +'%Y-%m-%d %H:%M:%S')"
+            
+            git pull --rebase origin main || git rebase --abort
+            git push origin main
           fi
