@@ -3,8 +3,7 @@ name: Build Netspeedtest Packages
 on:
   workflow_dispatch:
   schedule:
-    # 北京时间每两天凌晨 6:00 自动触发 (UTC 22:00)
-    - cron: '0 22 */2 * *'
+    - cron: '0 19 */3 * *'  # 每3日凌晨3点执行
 
 permissions:
   contents: write
