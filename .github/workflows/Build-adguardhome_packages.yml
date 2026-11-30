@@ -3,8 +3,7 @@ name: Build AdGuardHome Packages
 on:
   workflow_dispatch:
   schedule:
-    # 北京时间每两天凌晨 4:00 自动触发 (UTC 20:00)
-    - cron: '0 20 */2 * *'
+    - cron: '0 20 */3 * *'  # 每3日凌晨5点执行
 
 permissions:
   contents: write
