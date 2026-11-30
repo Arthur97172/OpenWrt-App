@@ -1,4 +1,4 @@
-name: Sync PassWall_Pkgs Packages
+name: Packages Test
 
 on:
   workflow_dispatch:
