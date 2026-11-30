@@ -1,6 +1,8 @@
 name: Build PassWall Packages
 
 on:
+  schedule:
+    - cron: '0 18 */3 * *'  # 每3日凌晨2点执行
   workflow_dispatch:
 
 permissions:
