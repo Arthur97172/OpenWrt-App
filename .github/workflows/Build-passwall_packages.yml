@@ -108,8 +108,8 @@ jobs:
           git clone --depth=1 https://github.com/openwrt-Passwall/openwrt-passwall-packages.git /tmp/passwall_pkgs
 
           # 指定你需要编译的 6 个核心包
-          TARGET_PKGS=("dns2socks" "ipt2socks" "xray-core" "xray-plugin" "sing-box" "v2ray-plugin" "v2ray-geodata")
-          TARGET_PKGS=("dns2socks" "ipt2socks" "xray-core" "xray-plugin" "sing-box" "v2ray-plugin" "v2ray-geodata")
+          #TARGET_PKGS=("dns2socks" "ipt2socks" "xray-core" "xray-plugin" "sing-box" "v2ray-plugin" "v2ray-geodata")
+          TARGET_PKGS=("dns2socks" "ipt2socks" "xray-plugin")
 
           for pkg in "${TARGET_PKGS[@]}"; do
             found_path=""
@@ -139,7 +139,7 @@ jobs:
           cd sdk
 
           #TARGET_PKGS=("dns2socks" "ipt2socks" "xray-core" "xray-plugin" "sing-box")
-          TARGET_PKGS=("dns2socks")
+          TARGET_PKGS=("dns2socks" "ipt2socks" "xray-plugin")
 
           # 写入配置，指定编译为模块 (m)
           for pkg in "${TARGET_PKGS[@]}"; do
@@ -166,7 +166,7 @@ jobs:
           mkdir -p output/ipk/${ARCH}/passwall_pkgs
 
           #TARGET_PKGS=("dns2socks" "ipt2socks" "xray-core" "xray-plugin" "sing-box")
-          TARGET_PKGS=("dns2socks")
+          TARGET_PKGS=("dns2socks" "ipt2socks" "xray-plugin")
 
           echo "=== 正在精准提取目标编译产物 ==="
           find sdk/bin/packages/ -type f \( -name "*.apk" -o -name "*.ipk" \) | while read -r f; do
