@@ -32,6 +32,7 @@
 | luci-app-rtp2httpd | IPTV 流媒体转发服务器 | [rtp2httpd](https://github.com/stackia/rtp2httpd) |
 | luci-app-substore | substore订阅管理 | [substore](https://github.com/Arthur97172/luci-app-substore) |
 | luci-app-smartnetpilot | smartnetpilot智能网络向导 | [smartnetpilot](https://github.com/Arthur97172/luci-app-smartnetpilot) |
+| luci-app-switch-manager | switch-manager交换机管理 | [switch-manager](https://github.com/Arthur97172/luci-app-switch-manager) |
 | luci-app-tailscale | tailscale虚拟组网 | [tailscale](https://github.com/tailscale/tailscale) |
 | luci-app-tasks| tasks任务管理 |[taskplan](https://github.com/Arthur97172/luci-app-tasks) |
 | luci-app-turboacc | turboacc加速 | [turboacc](https://github.com/Arthur97172/luci-app-turboacc) |
