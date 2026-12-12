@@ -14,6 +14,7 @@
 | luci-app-clashoo | clashoo代理 | [clashoo](https://github.com/kenzok8/openwrt-clashoo) |
 | luci-app-corestatus | corestatus插件 | [corestatus](https://github.com/Arthur97172/luci-app-corestatus) |
 | luci-app-daede | daede代理 | [daede](https://github.com/kenzok8/openwrt-daede) |
+| luci-app-dashboard | dashboard首页 | [dashboard](https://github.com/Arthur97172/luci-app-dashboard) |
 | luci-app-easytier | easytier内网穿透 | [easytier](https://github.com/EasyTier/luci-app-easytier) |
 | luci-app-fcc | FCC智能体 | [fcc](https://github.com/Arthur97172/luci-app-fcc) |
 | luci-app-fileassistant | 文件助手 | [fileassistant](https://github.com/Arthur97172/luci-app-fileassistant) |
