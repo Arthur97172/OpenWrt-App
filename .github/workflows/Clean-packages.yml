@@ -18,7 +18,6 @@ on:
           - clashoo
           - corestatus
           - deade
-          - dashboard
           - easytier
           - fcc
           - fileassistant
@@ -38,6 +37,7 @@ on:
           - poweroff
           - rtp2httpd
           - substore
+          - sysdashboard
           - tailscale
           - tasks
           - turboacc
