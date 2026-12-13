@@ -43,7 +43,7 @@ jobs:
 
       - name: Download and adguardhome packages
         run: |
-          RESPONSE=$(curl -sL "https://api.github.com/repos/Arthur97172/luci-app-adguardhome/releases/latest")
+          RESPONSE=$(curl -sL "https://api.github.com/repos/Arthur97172/luci-app-adguardhome-plus/releases/latest")
 
           mkdir -p apk/x86_64/adguardhome apk/aarch64_cortex-a53/adguardhome apk/aarch64_generic/adguardhome
           mkdir -p ipk/x86_64/adguardhome ipk/aarch64_cortex-a53/adguardhome ipk/aarch64_generic/adguardhome
