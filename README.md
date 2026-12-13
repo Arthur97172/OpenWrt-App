@@ -14,7 +14,6 @@
 | luci-app-clashoo | clashoo代理 | [clashoo](https://github.com/kenzok8/openwrt-clashoo) |
 | luci-app-corestatus | corestatus插件 | [corestatus](https://github.com/Arthur97172/luci-app-corestatus) |
 | luci-app-daede | daede代理 | [daede](https://github.com/kenzok8/openwrt-daede) |
-| luci-app-dashboard | dashboard首页 | [dashboard](https://github.com/Arthur97172/luci-app-dashboard) |
 | luci-app-easytier | easytier内网穿透 | [easytier](https://github.com/EasyTier/luci-app-easytier) |
 | luci-app-fcc | FCC智能体 | [fcc](https://github.com/Arthur97172/luci-app-fcc) |
 | luci-app-fileassistant | 文件助手 | [fileassistant](https://github.com/Arthur97172/luci-app-fileassistant) |
@@ -34,6 +33,7 @@
 | luci-app-substore | substore订阅管理 | [substore](https://github.com/Arthur97172/luci-app-substore) |
 | luci-app-smartnetpilot | smartnetpilot智能网络向导 | [smartnetpilot](https://github.com/Arthur97172/luci-app-smartnetpilot) |
 | luci-app-switch-manager | switch-manager交换机管理 | [switch-manager](https://github.com/Arthur97172/luci-app-switch-manager) |
+| luci-app-sysdashboard | sysdashboard首页 | [sysdashboard](https://github.com/Arthur97172/luci-app-sysdashboard) |
 | luci-app-tailscale | tailscale虚拟组网 | [tailscale](https://github.com/tailscale/tailscale) |
 | luci-app-tasks| tasks任务管理 |[taskplan](https://github.com/Arthur97172/luci-app-tasks) |
 | luci-app-turboacc | turboacc加速 | [turboacc](https://github.com/Arthur97172/luci-app-turboacc) |
