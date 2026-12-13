@@ -18,6 +18,7 @@ on:
           - clashoo
           - corestatus
           - deade
+          - dashboard
           - easytier
           - fcc
           - fileassistant
