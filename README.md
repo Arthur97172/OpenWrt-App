@@ -34,7 +34,7 @@
 | luci-app-smartnetpilot | smartnetpilot智能网络向导 | [smartnetpilot](https://github.com/Arthur97172/luci-app-smartnetpilot) |
 | luci-app-switch-manager | switch-manager交换机管理 | [switch-manager](https://github.com/Arthur97172/luci-app-switch-manager) |
 | luci-app-sysdashboard | sysdashboard首页 | [sysdashboard](https://github.com/Arthur97172/luci-app-sysdashboard) |
-| luci-app-tailscale | tailscale虚拟组网 | [tailscale](https://github.com/tailscale/tailscale) |
+| luci-app-tailscale | tailscale虚拟组网 | [tailscale](https://github.com/Arthur97172/luci-app-tailscale) |
 | luci-app-tasks| tasks任务管理 |[taskplan](https://github.com/Arthur97172/luci-app-tasks) |
 | luci-app-turboacc | turboacc加速 | [turboacc](https://github.com/Arthur97172/luci-app-turboacc) |
 | luci-app-wifimanager| WiFi管理 |[wifimanager](https://github.com/Arthur97172/luci-app-wifimanager) |
