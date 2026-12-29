@@ -37,7 +37,7 @@
 | luci-app-tailscale | tailscale虚拟组网 | [tailscale](https://github.com/Arthur97172/luci-app-tailscale) |
 | luci-app-tasks| tasks任务管理 |[taskplan](https://github.com/Arthur97172/luci-app-tasks) |
 | luci-app-turboacc | turboacc加速 | [turboacc](https://github.com/Arthur97172/luci-app-turboacc) |
-| luci-app-wifimanager| WiFi管理 |[wifimanager](https://github.com/Arthur97172/luci-app-wifimanager) |
+| luci-app-wifimgr| WiFi管家 |[wifimgr](https://github.com/Arthur97172/luci-app-wifimgr) |
 
 ### 通过Actions每周运行自动更新！
 
