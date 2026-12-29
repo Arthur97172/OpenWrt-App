@@ -42,7 +42,7 @@ on:
           - tasks
           - turboacc
           - watchdog
-          - wifimanager
+          - wifimgr
 
 permissions:
   contents: write
