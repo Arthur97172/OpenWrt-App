@@ -10,6 +10,7 @@ on:
         type: choice
         options:
           - adguardhome
+          - amneziawg
           - amlogic
           - argon
           - aurora
